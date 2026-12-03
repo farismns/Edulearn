@@ -1,10 +1,7 @@
 import { Router } from "express";
-import authenticate from "../../middlewares/authenticate.middleware.js";
-import { getDashboard } from "./dashboard.controller.js";
+import { getDashboardSummary } from "./dashboard.controller.js";
 
-const router = Router();
-router.use(authenticate);
-router.get("/", getDashboard);
+const dashboardRouter = Router();
+dashboardRouter.get("/", getDashboardSummary);
 
-export default router;
-
+export default dashboardRouter;

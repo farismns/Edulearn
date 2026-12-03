@@ -1,76 +1,88 @@
-import { pool } from "../../config/database.js";
-import { isOverdueDashboardSchedule } from "./dashboard.policy.js";
+import pool from "../../config/database.js";
 
-const mapSchedule = (row, dashboardDate, dashboardTime) => ({
-  id: String(row.id),
-  studentId: String(row.student_id),
-  studentName: row.student_name,
-  subjectId: row.subject_id === null ? null : String(row.subject_id),
-  subjectName: row.subject_name_snapshot,
-  scheduledDate: row.scheduled_date,
-  startTime: row.start_time,
-  endTime: row.end_time,
+const mapSchedule = (row) => ({
+  id: row.id,
+  class_id: row.class_id,
+  class_name: row.class_name,
+  subject_id: row.subject_id,
+  subject_name: row.subject_name,
+  schedule_date: row.schedule_date,
+  start_time: row.start_time,
+  end_time: row.end_time,
   status: row.status,
-  isOverdue: isOverdueDashboardSchedule({
-    scheduledDate: row.scheduled_date,
-    dashboardDate,
-    endTime: row.end_time,
-    currentTime: dashboardTime,
-    status: row.status,
-  }),
 });
 
-const scheduleSelect = `
-  SELECT sch.id, sch.student_id, st.full_name AS student_name,
-         sch.subject_id, sch.subject_name_snapshot, sch.scheduled_date,
-         sch.start_time, sch.end_time, sch.status
-  FROM edulearn.schedules sch
-  JOIN edulearn.students st
-    ON st.id = sch.student_id AND st.user_id = sch.user_id`;
+const mapLearningActivity = (row) => ({
+  id: row.id,
+  schedule_id: row.schedule_id,
+  student_id: row.student_id,
+  student_full_name: row.student_full_name,
+  class_id: row.class_id,
+  class_name: row.class_name,
+  subject_id: row.subject_id,
+  subject_name: row.subject_name,
+  schedule_date: row.schedule_date,
+  notes: row.notes,
+});
 
-export const getDashboardData = async ({ userId, dashboardDate, dashboardTime }) => {
-  const [summaryResult, todayResult, upcomingResult] = await Promise.all([
-    pool.query(
-      `SELECT
-         (SELECT COUNT(*)::integer FROM edulearn.students
-          WHERE user_id = $1 AND status = 'Active') AS total_students,
-         (SELECT COUNT(*)::integer
-          FROM edulearn.schedules sch
-          JOIN edulearn.students st
-            ON st.id = sch.student_id AND st.user_id = sch.user_id
-          WHERE sch.user_id = $1 AND st.status = 'Active'
-            AND sch.scheduled_date = $2::date
-            AND sch.status IN ('Scheduled', 'Completed')) AS todays_lessons`,
-      [userId, dashboardDate],
-    ),
-    pool.query(
-      `${scheduleSelect}
-       WHERE sch.user_id = $1
-         AND st.status = 'Active'
-         AND sch.scheduled_date = $2::date
-         AND sch.status IN ('Scheduled', 'Completed')
-       ORDER BY sch.start_time ASC, sch.id ASC`,
-      [userId, dashboardDate],
-    ),
-    pool.query(
-      `${scheduleSelect}
-       WHERE sch.user_id = $1
-         AND st.status = 'Active'
-         AND sch.scheduled_date > $2::date
-         AND sch.status = 'Scheduled'
-       ORDER BY sch.scheduled_date ASC, sch.start_time ASC, sch.id ASC
-       LIMIT 3`,
-      [userId, dashboardDate],
-    ),
-  ]);
+export const getDashboardSummary = async () => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;");
 
-  return {
-    summary: {
-      totalStudents: Number(summaryResult.rows[0].total_students),
-      todaysLessons: Number(summaryResult.rows[0].todays_lessons),
-    },
-    today: todayResult.rows.map((row) => mapSchedule(row, dashboardDate, dashboardTime)),
-    upcoming: upcomingResult.rows.map((row) => mapSchedule(row, dashboardDate, dashboardTime)),
-  };
+    const activeStudentsResult = await client.query(
+      "SELECT COUNT(*)::int AS count FROM students WHERE status = 'active';",
+    );
+    const classesResult = await client.query(
+      "SELECT COUNT(*)::int AS count FROM classes;",
+    );
+    const scheduleSelect = `
+      SELECT sch.id, sch.class_id, c.name AS class_name,
+        sub.id AS subject_id, sub.name AS subject_name,
+        sch.schedule_date, sch.start_time, sch.end_time, sch.status
+      FROM schedules sch
+      JOIN classes c ON c.id = sch.class_id
+      JOIN subjects sub ON sub.id = c.subject_id
+    `;
+    const todaySchedulesResult = await client.query(
+      `${scheduleSelect}
+       WHERE sch.schedule_date = CURRENT_DATE
+       ORDER BY sch.start_time ASC, sch.id ASC;`,
+    );
+    const upcomingSchedulesResult = await client.query(
+      `${scheduleSelect}
+       WHERE sch.schedule_date > CURRENT_DATE
+       ORDER BY sch.schedule_date ASC, sch.start_time ASC, sch.id ASC
+       LIMIT 10;`,
+    );
+    const recentLearningResult = await client.query(
+      `SELECT lr.id, lr.schedule_id, lr.student_id,
+         st.full_name AS student_full_name,
+         c.id AS class_id, c.name AS class_name,
+         sub.id AS subject_id, sub.name AS subject_name,
+         sch.schedule_date, lr.notes
+       FROM learning_records lr
+       JOIN students st ON st.id = lr.student_id
+       JOIN schedules sch ON sch.id = lr.schedule_id
+       JOIN classes c ON c.id = sch.class_id
+       JOIN subjects sub ON sub.id = c.subject_id
+       ORDER BY sch.schedule_date DESC, sch.start_time DESC, lr.id DESC
+       LIMIT 10;`,
+    );
+
+    await client.query("COMMIT");
+    return {
+      active_students: activeStudentsResult.rows[0].count,
+      classes: classesResult.rows[0].count,
+      today_schedules: todaySchedulesResult.rows.map(mapSchedule),
+      upcoming_schedules: upcomingSchedulesResult.rows.map(mapSchedule),
+      recent_learning_records:
+        recentLearningResult.rows.map(mapLearningActivity),
+    };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 };
-
