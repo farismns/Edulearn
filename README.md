@@ -1,99 +1,104 @@
-# EduLearn - ongoing
+# EduLearn
 
-EduLearn is a web-based tutoring management application designed to help independent tutors manage students, subjects, schedules, learning records, and monthly parent reports in one centralized platform.
+EduLearn is a local web application for one tutor/admin to manage students, subjects, classes, schedules, learning records, payments, dashboard data, and learning reports.
 
-## Project Overview
+The repository currently contains an API-backed Next.js frontend, an Express/PostgreSQL backend, database migrations, and product/design documentation.
 
-EduLearn aims to simplify tutoring administration through a centralized and structured management system.
+## Technology
 
-**Target Users:** Independent tutors teaching elementary and junior high school students (SD-SMP).
+- Frontend: Next.js 16, React 19, JavaScript/JSX, Tailwind CSS 4, Lucide React
+- Backend: Node.js ES Modules, Express 5, PostgreSQL, `pg`, node-pg-migrate
+- Backend checks: Vitest and Supertest
+- API style: REST
 
-## Technology Stack
+## Repository layout
 
-| Layer            | Technology                 |
-| ---------------- | -------------------------- |
-| Frontend         | Next.js, React, TypeScript |
-| Backend          | Node.js, Express.js        |
-| Database         | PostgreSQL                 |
-| File Storage     | Cloudflare R2              |
-| Deployment       | Vercel                     |
-| Error Monitoring | Sentry (planned)           |
-
-## Core Features
-
-- Authentication and Session Management
-- Student Management
-- Subject Management
-- Schedule Management
-- Learning Records
-- Dashboard
-- Parent Reports (PDF)
-- Tutor Settings
-
-## Architecture
-
-EduLearn uses a Modular Monolith architecture with REST API communication.
-
-Backend modules are separated by business responsibility to maintain low coupling, clear ownership, and maintainability.
-
-## Local Development
-
-### Prerequisites
-
-- Node.js
-- npm
-- PostgreSQL
-
-### Backend Setup
-
-1. Navigate to the backend directory:
-
-```bash
-cd backend
+```text
+frontend/   Next.js application and active UI routes
+backend/    Express API, PostgreSQL configuration, migrations, and tests
+docs/       MVP, frontend UI/UX, and design-system documentation
 ```
 
-2. Install dependencies:
+## Prerequisites
 
-```bash
+- Node.js and npm
+- PostgreSQL
+
+Install dependencies in both application directories:
+
+```powershell
+cd backend
+npm install
+
+cd ..\frontend
 npm install
 ```
 
-3. Create your local environment file based on `.env.example`:
+## Configuration
 
-```bash
-Copy-Item .env.example .env
+Create a local backend environment file from `backend/.env.example` and configure the database variables and `PORT` for your machine. Keep credentials and connection strings in local environment files; never commit their values.
+
+The backend listens on port `5000` by default. The frontend API client reads `NEXT_PUBLIC_API_BASE_URL`. Set it in `frontend/.env.local` to the backend API URL, for example:
+
+```env
+NEXT_PUBLIC_API_BASE_URL=http://localhost:5000/api
 ```
 
-4. Configure your local database and other required environment variables.
+The frontend client currently falls back to `http://localhost:3000/api` when that variable is not set, so configure the variable when running the backend on its default port `5000`.
 
-5. Run the development server:
+## Database migrations
 
-```bash
+From `backend/`:
+
+```powershell
+npm run db:migrate
+```
+
+Create a migration with:
+
+```powershell
+npm run db:create-migration -- migration_name
+```
+
+Roll back the latest migration only when it is safe for the local database:
+
+```powershell
+npm run db:rollback
+```
+
+## Run locally
+
+Start the backend in one terminal:
+
+```powershell
+cd backend
 npm run dev
 ```
 
-Refer to the project documentation for database setup and configuration details.
+Start the frontend in another terminal:
 
-## Documentation
+```powershell
+cd frontend
+npm run dev
+```
 
-Detailed project documentation is maintained in the `docs/` directory.
+Open `http://localhost:3000`. The API is available at `http://localhost:5000` by default.
 
-## EduLearn: Roadmap Setelah MVP Documentation
+## Verification
 
-The roadmap after MVP focuses on gradually expanding EduLearn beyond its initial scope.
+Backend tests:
 
-Planned areas include:
+```powershell
+cd backend
+npm test
+```
 
-- Enhanced student progress tracking.
-- Advanced learning analytics.
-- Improved reporting and insights.
-- Additional tutoring management capabilities.
-- Further UX and performance improvements.
+Frontend lint and production build:
 
-## Project Status
+```powershell
+cd frontend
+npm run lint
+npm run build
+```
 
-Backend MVP modules have initial implementations. Database-backed integration testing, backend audit remediation, frontend development, and full-stack verification remain in progress.
-
-## License
-
-License has not yet been specified.
+Run the checks relevant to the files you change and record their actual results.
