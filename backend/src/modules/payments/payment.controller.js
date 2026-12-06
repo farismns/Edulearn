@@ -1,6 +1,5 @@
 import {
   addPayment,
-  cancelPayment,
   editPayment,
   getAllPayments,
   getPaymentById,
@@ -127,29 +126,3 @@ export const updatePayment = async (req, res, next) => {
   }
 };
 
-export const cancelPaymentHandler = async (req, res, next) => {
-  try {
-    if (!isValidId(req.params.id)) {
-      return res.status(400).json({
-        success: false,
-        message: "Payment ID must be a positive integer.",
-      });
-    }
-
-    const payment = await cancelPayment(req.params.id);
-
-    if (!payment) {
-      return res.status(404).json({
-        success: false,
-        message: "Payment not found.",
-      });
-    }
-
-    return res.status(200).json({
-      success: true,
-      data: { payment },
-    });
-  } catch (error) {
-    next(error);
-  }
-};

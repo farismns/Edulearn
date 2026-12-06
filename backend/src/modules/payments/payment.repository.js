@@ -4,7 +4,6 @@ const mapPayment = (row) => ({
   id: row.id,
   class_student_id: row.class_student_id,
   payment_date: row.payment_date,
-  status: row.status,
   class_id: row.class_id,
   class_name: row.class_name,
   student_id: row.student_id,
@@ -12,7 +11,7 @@ const mapPayment = (row) => ({
 });
 
 const paymentSelect = `
-  SELECT p.id, p.class_student_id, p.payment_date, p.status,
+  SELECT p.id, p.class_student_id, p.payment_date,
     cs.class_id, c.name AS class_name,
     cs.student_id, s.full_name AS student_full_name
   FROM payments p
@@ -92,16 +91,3 @@ export const updatePaymentById = async (id, payment_date) => {
   return findPaymentById(id);
 };
 
-export const cancelPaymentById = async (id) => {
-  const { rows } = await pool.query(
-    `UPDATE payments
-     SET status = 'cancelled'
-     WHERE id = $1
-     RETURNING id;`,
-    [id],
-  );
-
-  if (rows.length === 0) return null;
-
-  return findPaymentById(id);
-};

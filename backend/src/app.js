@@ -12,8 +12,13 @@ import dashboardRouter from "./modules/dashboard/dashboard.routes.js";
 import errorHandler from "./middlewares/error-handler.js";
 
 const app = express();
-app.use(cors());
 
+app.use(
+  cors({
+    origin: "http://localhost:3000",
+    credentials: true,
+  }),
+);
 // Parse incoming JSON requests
 app.use(express.json());
 
